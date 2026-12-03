@@ -1417,6 +1417,9 @@ function initBeforeAfter(){
     const range = ba.querySelector('.ba-range')
     if(!range) return
     let shown = Number(range.value), tween = 0, down = false, dragging = false, startX = 0
+    const handle = ba.querySelector('.ba-handle')
+    if(handle && !handle.querySelector('.ba-arrow'))
+      handle.insertAdjacentHTML('beforeend', '<span class="ba-arrow ba-arrow-l"></span><span class="ba-arrow ba-arrow-r"></span>')
     const paint = v =>{
       shown = v
       ba.style.setProperty('--pos', v + '%')
@@ -1427,7 +1430,7 @@ function initBeforeAfter(){
     const glide = to =>{
       cancelAnimationFrame(tween)
       if(reduce){ paint(to); return }
-      const from = shown, t0 = performance.now(), dur = 420
+      const from = shown, t0 = performance.now(), dur = 240
       const ease = x => 1 - Math.pow(1 - x, 3)
       const step = now =>{
         const k = Math.min(1, (now - t0) / dur)
@@ -1436,11 +1439,11 @@ function initBeforeAfter(){
       }
       tween = requestAnimationFrame(step)
     }
-    range.addEventListener('pointerdown', e =>{ down = true; dragging = false; startX = e.clientX })
+    range.addEventListener('pointerdown', e =>{ down = true; dragging = false; startX = e.clientX; ba.classList.add('is-holding') })
     range.addEventListener('pointermove', e =>{
       if(down && !dragging && Math.abs(e.clientX - startX) > 4){ dragging = true; ba.classList.add('is-dragging') }
     })
-    const release = ()=>{ down = false; dragging = false; ba.classList.remove('is-dragging') }
+    const release = ()=>{ down = false; dragging = false; ba.classList.remove('is-dragging', 'is-holding') }
     ;['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => range.addEventListener(ev, release))
     range.addEventListener('input', ()=>{
       const v = Number(range.value)

@@ -3111,3 +3111,24 @@ a.social-link:hover,a.social-link:focus-visible{background:#127d86;border-color:
 .ba-tag-before{opacity:clamp(0,calc((var(--p, 50) - 14) / 10),1)}
 .ba-tag-after{opacity:clamp(0,calc((86 - var(--p, 50)) / 10),1)}
 .ba-range{cursor:ew-resize}
+
+/* Comparativas v2: flechas por fuera del rombo, centradas en el divisor; al mantener pulsado el
+   rombo crece y se ilumina y las flechas se separan */
+.ba-handle::before{display:none}
+.ba-arrow{position:absolute;top:50%;z-index:1;width:9px;height:14px;margin-top:-7px;background:#e6e8c8;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Cpath d='M6 1 1.5 6 6 11' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Cpath d='M6 1 1.5 6 6 11' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s ease}
+.ba-arrow-l{right:50%;margin-right:26px}
+.ba-arrow-r{left:50%;margin-left:26px;transform:scaleX(-1)}
+.ba:hover .ba-arrow-l{transform:translateX(-2px)}
+.ba:hover .ba-arrow-r{transform:translateX(2px) scaleX(-1)}
+.ba:hover .ba-handle::after{transform:rotate(45deg) scale(1.08)}
+/* mantenido (al pulsar) y arrastrando */
+.ba.is-holding .ba-handle::after,.ba.is-dragging .ba-handle::after{transform:rotate(45deg) scale(1.2);background:#2aa1af;border-color:#fff;
+  box-shadow:0 6px 18px rgba(0,0,0,.55),0 0 0 6px rgba(42,161,175,.3),0 0 18px rgba(165,230,223,.6)}
+.ba.is-holding .ba-arrow,.ba.is-dragging .ba-arrow{background:#fff}
+.ba.is-holding .ba-arrow-l,.ba.is-dragging .ba-arrow-l{transform:translateX(-6px)}
+.ba.is-holding .ba-arrow-r,.ba.is-dragging .ba-arrow-r{transform:translateX(6px) scaleX(-1)}
+.ba.is-holding .ba-handle,.ba.is-dragging .ba-handle{box-shadow:0 0 14px rgba(165,230,223,.85)}
+.ba-handle::after{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s ease,box-shadow .18s ease,border-color .18s ease}
+@media (prefers-reduced-motion:reduce){ .ba-arrow,.ba-handle::after{transition:none} }
