@@ -1412,12 +1412,41 @@ function initTryIt(){
 
 /* Comparadores boceto → final: el range (accesible con teclado) mueve la cortinilla */
 function initBeforeAfter(){
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   document.querySelectorAll('.ba').forEach(ba =>{
     const range = ba.querySelector('.ba-range')
     if(!range) return
-    const set = () => ba.style.setProperty('--pos', range.value + '%')
-    range.addEventListener('input', set)
-    set()
+    let shown = Number(range.value), tween = 0, down = false, dragging = false, startX = 0
+    const paint = v =>{
+      shown = v
+      ba.style.setProperty('--pos', v + '%')
+      ba.style.setProperty('--p', v.toFixed(2))
+    }
+    // al pulsar un punto (o con el teclado) el divisor viaja hasta allí con suavidad;
+    // al arrastrar, sigue al dedo o al ratón sin retraso
+    const glide = to =>{
+      cancelAnimationFrame(tween)
+      if(reduce){ paint(to); return }
+      const from = shown, t0 = performance.now(), dur = 420
+      const ease = x => 1 - Math.pow(1 - x, 3)
+      const step = now =>{
+        const k = Math.min(1, (now - t0) / dur)
+        paint(from + (to - from) * ease(k))
+        if(k < 1) tween = requestAnimationFrame(step)
+      }
+      tween = requestAnimationFrame(step)
+    }
+    range.addEventListener('pointerdown', e =>{ down = true; dragging = false; startX = e.clientX })
+    range.addEventListener('pointermove', e =>{
+      if(down && !dragging && Math.abs(e.clientX - startX) > 4){ dragging = true; ba.classList.add('is-dragging') }
+    })
+    const release = ()=>{ down = false; dragging = false; ba.classList.remove('is-dragging') }
+    ;['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => range.addEventListener(ev, release))
+    range.addEventListener('input', ()=>{
+      const v = Number(range.value)
+      if(dragging){ cancelAnimationFrame(tween); paint(v) } else glide(v)
+    })
+    paint(shown)
   })
 }
 
@@ -2038,3 +2067,127 @@ document.addEventListener('DOMContentLoaded', ()=>{
   initBeforeAfter()
   initBackToCover()
 })
+
+/* -----------------------------------------
+   Cursor personalizado (antes en cursor.js; dentro de app.js para que los bloqueadores
+   que filtran archivos llamados "cursor.js" no lo dejen a medias)
+   ----------------------------------------- */
+try{
+(function(){
+  // Solo en escritorio con ratón y si el usuario no pide reducir animaciones
+  const mq = q => window.matchMedia && window.matchMedia(q).matches
+  if (!mq('(hover: hover) and (pointer: fine)') || mq('(prefers-reduced-motion: reduce)')) return
+
+  const el = document.getElementById('custom-cursor');
+  if (!el) return;
+  const root = document.documentElement;
+  // El cursor del sistema solo se oculta cuando el personalizado está listo (cursor-ready)
+  root.classList.add('has-custom-cursor');
+  let ready = false, broken = false, lastCheck = 0;
+  // Si algo falla (el elemento queda oculto por un bloqueador, sin tamaño, etc.), se desactiva
+  // y vuelve el cursor normal
+  const disable = () =>{
+    broken = true;
+    root.classList.remove('has-custom-cursor', 'cursor-ready');
+    el.style.display = 'none';
+  };
+  const check = () =>{
+    if (broken) return;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0 || !r.width || !r.height) disable();
+  };
+
+  const lerp = (a,b,n) => (1-n)*a + n*b;
+
+  // #custom-cursor es position:fixed, así que trabajamos en coordenadas de viewport
+  let mouseX = window.innerWidth / 2;
+  let mouseY = window.innerHeight / 2;
+  let posX = mouseX;
+  let posY = mouseY;
+  let isDown = false;
+  let isDragging = false;
+  let lastDownPos = {x:0,y:0};
+  let rafId = 0;
+
+  // El bucle solo corre mientras el cursor no ha alcanzado al ratón
+  function render(){
+    posX = lerp(posX, mouseX, 0.18);
+    posY = lerp(posY, mouseY, 0.18);
+    el.style.transform = `translate3d(${posX}px, ${posY}px, 0) translate(-50%, -50%)`;
+    if (Math.abs(mouseX - posX) > 0.1 || Math.abs(mouseY - posY) > 0.1) {
+      rafId = requestAnimationFrame(render);
+    } else {
+      rafId = 0;
+    }
+  }
+  const wake = () => { if (!rafId) rafId = requestAnimationFrame(render); };
+
+  window.addEventListener('pointermove', (e) => {
+    if (broken || e.pointerType === 'touch') return;
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    if (!ready){
+      // primera posición real: el cursor aparece directamente bajo el ratón
+      ready = true;
+      posX = mouseX; posY = mouseY;
+      el.style.transform = `translate3d(${posX}px, ${posY}px, 0) translate(-50%, -50%)`;
+      root.classList.add('cursor-ready');
+      setTimeout(check, 120);
+    } else if (performance.now() - lastCheck > 2000) {
+      // revisión periódica: por si un bloqueador lo oculta más tarde
+      lastCheck = performance.now(); check();
+    }
+    if (isDown && !isDragging && Math.hypot(e.clientX - lastDownPos.x, e.clientY - lastDownPos.y) > 8) {
+      isDragging = true;
+      el.classList.add('cursor--dragging');
+    }
+    wake();
+  }, {passive:true});
+
+  window.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    isDown = true;
+    el.classList.add('cursor--active');
+    lastDownPos = {x: e.clientX, y: e.clientY};
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (e.button !== 0) return;
+    isDown = false;
+    el.classList.remove('cursor--active');
+    if (isDragging) {
+      isDragging = false;
+      el.classList.remove('cursor--dragging');
+    }
+  });
+
+  const hoverSelector = 'a, button, label, [role="button"], .btn, .clickable, .daily, input[type="range"], .ba, .map-spot, .carousel-track img';
+  document.addEventListener('pointerover', (e) => {
+    if (e.target.closest && e.target.closest(hoverSelector)) el.classList.add('cursor--hover');
+  }, {passive:true});
+  document.addEventListener('pointerout', (e) => {
+    const related = e.relatedTarget;
+    if (!related || !related.closest || !related.closest(hoverSelector)) el.classList.remove('cursor--hover');
+  }, {passive:true});
+
+  // Volver al cursor nativo en formularios y en ventanas modales (<dialog> se pinta
+  // en una capa superior y taparía el cursor personalizado)
+  const pause = () => document.documentElement.classList.add('custom-cursor-paused');
+  const resume = () => {
+    if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('custom-cursor-paused');
+  };
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    // solo los campos donde se escribe vuelven al cursor nativo (no los deslizadores ni casillas)
+    const typing = 'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, select';
+    if (t && (t.matches(typing) || t.isContentEditable || t.closest('dialog[open]'))) pause();
+  });
+  document.addEventListener('focusout', () => setTimeout(resume));
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', resume));
+  // al volver a la página (o tras cerrar un pop-up) se comprueba de nuevo que se ve
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ready) setTimeout(check, 120) });
+})();
+}catch(e){
+  document.documentElement.classList.remove('has-custom-cursor', 'cursor-ready')
+}
