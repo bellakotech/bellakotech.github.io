@@ -3132,3 +3132,7 @@ a.social-link:hover,a.social-link:focus-visible{background:#127d86;border-color:
 .ba.is-holding .ba-handle,.ba.is-dragging .ba-handle{box-shadow:0 0 14px rgba(165,230,223,.85)}
 .ba-handle::after{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s ease,box-shadow .18s ease,border-color .18s ease}
 @media (prefers-reduced-motion:reduce){ .ba-arrow,.ba-handle::after{transition:none} }
+
+/* Equipo: fotos sin fondo sobre un fondo común (tono dorado del bloque Proyecto) */
+.team-section .member-card .avatar-wrap{background:radial-gradient(circle at 50% 38%,#6b5a30 0%,#3d331b 55%,#221c10 100%);
+  border-color:rgba(215,193,120,.35)}
